@@ -7,7 +7,7 @@
 | `powerpc-apple-macos9` | `macosclassic` | A PEF application; Toolbox calls are imports from InterfaceLib and the other shared libraries | System 7.1.2 to Mac OS 9 |
 | `m68k-apple-macos` | `macosclassic` | An application with one `CODE` resource; Toolbox calls are A-line traps | System 1.1 (Macintosh 128K) to Mac OS 9 (in its 68k emulator) |
 
-The 68k target's name is provisional. Older branches (`mac-toolbox-async` among them) still use the earlier names `powerpc-unknown-macos9` and `m68k-unknown-macosclassic`.
+The 68k target's name is provisional. Earlier versions of this work used the names `powerpc-unknown-macos9` and `m68k-unknown-macosclassic`.
 
 ## The compiler
 
@@ -21,10 +21,10 @@ The compiler is upstream Rust with a small patch, built against clang-retro's LL
 
 ## An installed toolchain
 
-The downloadable toolchain (github.com/mac-toolbox-rs/toolchain) holds rustc, cargo, the standard library prebuilt for both CPUs, and the linkers: `pef-ld` and `code-ld`, LLVM's lld with PEF and `CODE` output, behind a driver that also writes the resource fork. With it a program needs no `.cargo/config.toml`, no SDK and no clang:
+The downloadable toolchain (github.com/mac-toolbox-rs/toolchain) holds rustc, cargo, the standard library prebuilt for both CPUs, and the linkers: `pef-ld` and `code-ld`, LLVM's lld with PEF and `CODE` output, behind a driver that also writes the resource fork. With it a program needs no `.cargo/config.toml`, no SDK and no clang. The install script downloads the latest release and links it into rustup as `classic-mac`:
 
 ```bash
-rustup toolchain link classic-mac /path/to/the/toolchain
+curl -fsSL https://raw.githubusercontent.com/mac-toolbox-rs/toolchain/main/install.sh | sh
 cargo +classic-mac build --release --target m68k-apple-macos
 ```
 

@@ -1,41 +1,17 @@
 # Status
 
-mac-toolbox-rs is work in progress. This page says what is on which branch, what is known not to work, and what has not been tried.
+mac-toolbox-rs is work in progress. This page says what is known not to work and what has not been tried.
 
-## Branches
+## Where things are
 
-| Branch | What is on it |
-|---|---|
-| `main` | The bindings, `mac-toolbox-base` and `-core`, the application framework, the GUI library, the resource macros and linker |
-| `std-macosclassic` | The `std` feature: the framework over the SDK's C library, the console, `#[mac_main(std)]`; matches the compiler's branch of the same name |
-| `mac-toolbox-async` | The `mac-toolbox` facade crate; `mac-toolbox-async` (`aio`); `main_thread` and the thread rules; `lend`, `pin` and `Pinned`; the early-Mac checks and the `files`, `ResFile` and `serial` APIs; a plain `fn main` with std |
-
-The pages of this site describe the last of these, and say so where it matters. Its examples and the runs reported here were made with its target names (`powerpc-unknown-macos9`, `m68k-unknown-macosclassic`).
+Everything this site describes is on `main` of [mac-toolbox-rs](https://github.com/mac-toolbox-rs/mac-toolbox-rs): the facade crate, the GUI library, async, the `std` feature, the thread rules, the handle locks and pins, and the early-Mac support. The published [toolchain](https://github.com/mac-toolbox-rs/toolchain) (`nightly-2026-12-20` and later) builds it; its Rust standard library runs threads as Multiprocessing Services tasks on Mac OS 8.6 and 9 PowerPC, and as Thread Manager threads elsewhere.
 
 ## Known problems
 
-### The older lock guards
-
-`Handle<T>` and `HVec<T>` have `lock()`, `lock_mut()`, `lock_high()` and the `with` closures, from before `lend`. Their guards take the handle by `&self` and call `HUnlock` when dropped, whatever the block's state was before. So the compiler does not catch:
-
-- two `lock_mut()` guards on one handle at once: two `&mut` to the same data;
-- a guard nested in another: the inner one's drop unlocks the block while the outer one still points into it, and the next allocation may move it.
-
-`lend()` and `lend_mut()` take `&mut self` and restore the state with `HSetState`, and have neither problem. Use them; the old guards should take `&mut self` or be retired.
-
-### The m68k sret bug
-
-An internal function that LLVM makes `fastcc` and that returns its result through memory (sret) gets the result's address in A0. The M68k back end still treats it as a stack sret, so the callee pops four bytes that were never pushed, and the return address lands on the caller's stack where the result often is. Seen: `Sender::send` returning `Err` with garbage, and an address error in its drop on the Plus. The cause is in `clang-retro-llvm`'s `M68kISelLowering.cpp` (`callIsStructReturn` and `argsAreStructReturn` look only at `inreg`). Any std code on 68k can meet it until the back end is fixed; `pin_lend` boxes its channel messages so that `send`'s result is pointer-sized.
-
-### 68k with std
-
-With fat LTO some std programs do not link (`undefined symbol pthread_mutex_destroy`); without LTO they meet the sret bug above. 68k std programs without threads and channels (`std_demo`, `std_counter`) run.
-
-### Others
-
-- **The 68k clock:** on a Quadra 800 the `Microseconds` trap now and then reads 83 ms ahead and then back. The SDK's C library filters it (clang-retro-mac-sdk `70e2201`); a program linked against an older C library sees `Instant` go backwards.
+- **The 68k clock:** on a Quadra 800 the `Microseconds` trap now and then reads 83 ms ahead and then back. The C library in the toolchain filters it, so `Instant` never goes backwards; a program linked against an older C library still sees it.
+- **The std port's own tests:** 129 of 132 pass. One test program (`hello160`) does not link for 68k, and the thread stack overflow test (`ovfthread`) fails on Mac OS 9 PowerPC.
 - **Async on Mac OS 9 PowerPC:** in 2 of 5 runs of `async_many`, eight reads of data already there took 223 to 651 ms (2 ms in the others), with no oversleep of `WaitNextEvent` counted. Cause not found; not seen on 68k.
-- **Async costs:** spawning costs a `NewPtr` each; `join_all` polls every pending child on each wake (use `FuturesUnordered` for many); `spawn_blocking` is a cooperative thread with the installed C library.
+- **Async costs:** spawning costs a `NewPtr` each; a `join_all` of 1,000 sleeps takes about 3.5 s on a Macintosh Plus (each pass still visits the group); `spawn_blocking` runs at most four threads at once and queues the rest.
 - **Modal dialog loops** (`DialogManager::modal`, `run_dialog!`) do not redraw the console window.
 
 ## Not done yet
@@ -58,6 +34,7 @@ With fat LTO some std programs do not link (`undefined symbol pthread_mutex_dest
 
 - No cross-crate LTO on PowerPC.
 - The 68k target name is provisional.
+- No toolchain for macOS on Intel or for Windows.
 
 ## Not tried
 

@@ -36,15 +36,22 @@ scores.try_push(95)?;                      // Err when the heap is full
 let doc = Handle::new(Document::default());
 ```
 
-## Lending: borrowing the contents
+## Locking: borrowing the contents
 
-To read or change what is in a block, borrow it. `lend()` and `lend_mut()` lock the block and return a guard that dereferences to the contents: a `T` for `Handle<T>`, a slice for `HVec<T>` and `RawHandle`.
+To read or change what is in a block, borrow it. The lock calls lock the block and return a guard that dereferences to the contents: a `T` for `Handle<T>`, a slice for `HVec<T>` and `RawHandle`. They come in two kinds, as `HLock` and `HLockHi` do in C:
+
+| Call | What it does | For |
+|---|---|---|
+| `lock()`, `lock_mut()` | `HLock` where the block is | short access that allocates nothing while the guard lives |
+| `lock_high()`, `lock_high_mut()` | `MoveHHi` first, then `HLock` | a lock held for long, or while the program allocates, or lent to worker threads |
+
+Moving a block high copies it, and compaction slides it back down later, so lock high only when the lock lasts. That is Apple's advice too.
 
 ```rust
 let mut doc = Handle::new(Document::default());
 
 {
-    let mut d = doc.lend_mut();       // HGetState, MoveHHi, HLock
+    let mut d = doc.lock_high_mut();  // HGetState, MoveHHi, HLock
     d.title = Pstr255::try_from("Untitled")?;
     d.lines = HVec::with_capacity(64);// allocates: may compact the heap, but doc is locked
     d.count += 1;
@@ -53,9 +60,9 @@ let mut doc = Handle::new(Document::default());
 
 What the guard does:
 
-1. **Takes the handle by `&mut`.** While the guard lives, no other method of the handle can be called — not `resize`, `push`, `unlock`, `make_purgeable`, a second `lend_mut`, nor its `drop`.
-2. **Saves the state** (`HGetState`), moves the block to the top of the heap (`MoveHHi`, so it is not an island in the middle) and locks it (`HLock`). A locked block is neither moved nor purged, whatever else the program allocates.
-3. **Restores the state** (`HSetState`) when dropped. A block that was already locked stays locked; one that was purgeable becomes purgeable again. Nested lends are safe.
+1. **Takes the handle by `&mut`.** While the guard lives, no other method of the handle can be called — not `resize`, `push`, `make_purgeable`, `move_high`, a second lock, nor its `drop`.
+2. **Saves the state** (`HGetState`) and locks the block (`HLock`); the `_high` forms first move it to the top of the heap (`MoveHHi`, so a long lock is not an island in the middle). A locked block is neither moved nor purged, whatever else the program allocates.
+3. **Restores the state** (`HSetState`) when dropped. A block that was already locked stays locked; one that was purgeable becomes purgeable again.
 
 The guard is the only way to reach the contents, and every reference into the block is borrowed from it. So each of C's handle bugs becomes a compile error:
 
@@ -63,7 +70,7 @@ The guard is the only way to reach the contents, and every reference into the bl
 let mut list: HVec<u32> = HVec::new();
 list.push(1);
 
-let items = list.lend();              // &[u32] into the locked block
+let items = list.lock();              // &[u32] into the locked block
 list.push(2);                         // would grow the block, which may move it
 println!("{}", items[0]);
 ```
@@ -71,7 +78,7 @@ println!("{}", items[0]);
 ```text
 error[E0502]: cannot borrow `list` as mutable because it is also borrowed as immutable
   |
-  |     let items = list.lend();
+  |     let items = list.lock();
   |                 ---- immutable borrow occurs here
   |     list.push(2);
   |     ^^^^^^^^^^^^ mutable borrow occurs here
@@ -81,7 +88,7 @@ error[E0502]: cannot borrow `list` as mutable because it is also borrowed as imm
 
 ```rust
 let mut doc = Handle::new(Document::default());
-let d = doc.lend();
+let d = doc.lock();
 drop(doc);                            // dispose while borrowed
 d.count;
 ```
@@ -91,7 +98,7 @@ error[E0505]: cannot move out of `doc` because it is borrowed
 ```
 
 ```rust
-let first = &doc.lend().title;        // a reference that outlives its guard
+let first = &doc.lock().title;        // a reference that outlives its guard
 port.draw_string(first);
 ```
 
@@ -103,7 +110,7 @@ And the bug that the C compiler produced on its own — computing the address of
 
 ### Closures
 
-For a short job, `with` and `with_mut` lock, call a closure and unlock:
+For a short job, `with` and `with_mut` lock, call a closure and put the state back. `with` needs only `&self`: closures nest last in, first out, so saving and restoring the state is sound there.
 
 ```rust
 let total: u32 = scores.with(|s| s.iter().map(|&x| x as u32).sum());
@@ -116,14 +123,14 @@ A purgeable block may be thrown away by the Memory Manager when memory is short.
 ```rust
 cache.make_purgeable();
 // … later, after other allocations …
-match cache.try_lend() {
+match cache.try_lock() {
     Ok(bytes) => use_cached(&bytes),
     Err(HandleError::NilHandle) => rebuild_cache(),     // it was purged
     Err(e) => return Err(e),
 }
 ```
 
-`lend` (without `try_`) panics with "the handle was purged" rather than reading address zero.
+`lock` (without `try_`) panics with "the handle is purged" rather than reading address zero.
 
 ## Resources
 
@@ -156,7 +163,4 @@ With the feature `alloc` it is also the global allocator, so `Vec`, `Box` and `S
 
 ## Handles and threads
 
-Handles are never `Send`: the Memory Manager belongs to the main thread. To let worker threads work on a block's contents, lend it and use scoped threads, which the borrow checker ends before the guard drops; or `pin()` it, which hands the block over as a `Send` value until it comes back. See [Threads](../building/threads.md#handles-and-threads).
-
-!!! warning "The older `lock` guards"
-    `Handle<T>` and `HVec<T>` also have `lock()`, `lock_mut()`, `lock_high()` and the `with` closures, which predate `lend`. Their guards take the handle by `&self` and call `HUnlock` when dropped, whatever the state was before, so nesting them, or holding two of `Handle::lock_mut`'s guards at once, is not caught by the compiler. Prefer `lend` and `lend_mut` in new code.
+Handles are never `Send`: the Memory Manager belongs to the main thread. To let worker threads work on a block's contents, lock it high and use scoped threads, which the borrow checker ends before the guard drops; or `pin()` it, which hands the block over as a `Send` value until it comes back. See [Threads](../building/threads.md#handles-and-threads).

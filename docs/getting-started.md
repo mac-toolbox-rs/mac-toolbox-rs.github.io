@@ -1,15 +1,17 @@
 # Getting started
 
-## With an installed toolchain
+## Install the toolchain
 
-The classic Mac Rust toolchain is rustc with the Mac targets built in, the standard library prebuilt for both CPUs, and the linkers, C library and start code inside it. Link it into rustup and a program needs no `.cargo/config.toml`:
+The classic Mac Rust toolchain is rustc and cargo with the Mac targets built in, the standard library prebuilt for both CPUs, and the linkers, C library and start code inside it. It needs [rustup](https://rustup.rs) and nothing else; builds are published for macOS on Apple silicon and Linux on x86-64 and ARM. The install script downloads the latest [release](https://github.com/mac-toolbox-rs/toolchain/releases) and links it into rustup as the toolchain `classic-mac` (run it again to update):
 
 ```bash
-rustup toolchain link classic-mac /path/to/the/toolchain
+curl -fsSL https://raw.githubusercontent.com/mac-toolbox-rs/toolchain/main/install.sh | sh
 cargo new hello && cd hello
 cargo add --git https://github.com/mac-toolbox-rs/mac-toolbox-rs mac-toolbox
 cargo +classic-mac build --release --target powerpc-apple-macos9   # or m68k-apple-macos
 ```
+
+A program needs no `.cargo/config.toml`, no SDK and no clang. The build writes `target/<target>/release/hello.bin`, a MacBinary file to copy to a Mac or an emulator. The toolchain's [README](https://github.com/mac-toolbox-rs/toolchain#readme) has the other ways to install it (a rustup dist server) and the linker's options.
 
 `mac-toolbox` is the one dependency a program needs: it re-exports every crate of the framework and their macros. Its features choose what comes in:
 
@@ -21,9 +23,6 @@ cargo +classic-mac build --release --target powerpc-apple-macos9   # or m68k-app
 | `std` | Rust's standard library: a plain `fn main`, `println!`, `std::fs`, `std::thread`, `std::net` |
 | `panic_alert` | A panic shows a stop alert with the message and source line |
 | `utf8`, `alloc` | UTF-8 conversions; a global allocator without std |
-
-!!! note
-    The `mac-toolbox` facade crate, the `async` feature and the threads work are on the branch `mac-toolbox-async` and not yet merged. On `main` a program depends on the individual crates instead (`mac-toolbox-app`, `mac-toolbox-core`, `mac-toolbox-macros`, `mac-toolbox-rsrc`), as [the crates](safety/crates.md) describes.
 
 ## A first application
 

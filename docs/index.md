@@ -25,7 +25,7 @@ To see why each rule exists, start with [the history](history/index.md). [How Ru
 Link the classic Mac Rust toolchain into rustup, add the crate, and build for either processor:
 
 ```bash
-rustup toolchain link classic-mac /path/to/the/toolchain
+curl -fsSL https://raw.githubusercontent.com/mac-toolbox-rs/toolchain/main/install.sh | sh
 cargo new hello && cd hello
 cargo add --git https://github.com/mac-toolbox-rs/mac-toolbox-rs mac-toolbox
 cargo +classic-mac build --release --target powerpc-apple-macos9   # or m68k-apple-macos

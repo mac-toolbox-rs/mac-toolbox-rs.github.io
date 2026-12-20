@@ -2,8 +2,8 @@
 
 One 68k binary without std runs from the Macintosh 128K to Mac OS 9. The framework asks at run time what the ROM and the System have, and falls back where something is missing. No `#[cfg]` in the program, no second build.
 
-!!! note "On a branch"
-    The run-time checks, the fallbacks, the `files`, `ResFile` and `serial` APIs and the memory checks on this page are on the branch `mac-toolbox-async`, not yet merged. They were tested in the Snow emulator, not on real machines.
+!!! note "Tested in emulators"
+    The run-time checks, the fallbacks and the memory checks on this page were tested in the Snow emulator, not on real machines.
 
 | Machine | ROM | RAM, application heap | Systems | Rust |
 |---|---|---|---|---|
@@ -29,7 +29,7 @@ The Macintosh 128K's ROM has no `HGetState`, no `MoveHHi`, no `WaitNextEvent`, n
 
 The framework calls them itself, so a program does not:
 
-- **Handles.** `HGetState` and `HSetState` read and write the master pointer's flags byte where the traps are missing; `MoveHHi` does nothing on the 64K ROM. That is how `lend()` works on a 128K. The test is `trap_available(0xA069)`, asked once per run, because a 128K ROM started from System 1.1 or 2.0 also lacks the traps (system error 12 at `HGetState` on the 512Ke), while `MoveHHi` and the `Get1` resource calls are there.
+- **Handles.** `HGetState` and `HSetState` read and write the master pointer's flags byte where the traps are missing; `MoveHHi` does nothing on the 64K ROM. That is how `lock()` and `lock_high()` work on a 128K. The test is `trap_available(0xA069)`, asked once per run, because a 128K ROM started from System 1.1 or 2.0 also lacks the traps (system error 12 at `HGetState` on the 512Ke), while `MoveHHi` and the `Get1` resource calls are there.
 - **Windows and events.** `NewWindow` where there is no `NewCWindow`; `GetNextEvent` and `SystemTask` where there is no `WaitNextEvent`.
 - **The machine.** `os::sys_environs` builds the record itself before System 4.1 (machine type -1 on the 64K ROM).
 - **Drawing.** RGB colors map to QuickDraw's eight classic colors; `ZoomWindow` and `TrackBox` are skipped; styled TextEdit is plain.

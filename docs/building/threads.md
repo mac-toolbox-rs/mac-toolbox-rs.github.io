@@ -8,9 +8,6 @@ With the `std` feature, a program has `std::thread`. What a thread is depends on
 | PowerPC before 8.6, and every 68k with the Thread Manager (built into System 7.5; an extension for earlier System 7) | A Thread Manager cooperative thread | Holds the whole Mac until it stops |
 | A Macintosh Plus with System 6 or earlier | Nothing: `thread::Builder::spawn` gives `WouldBlock`, `thread::spawn` panics | — |
 
-!!! note "On a branch"
-    The thread rules, `main_thread` and handle lending described here are on the branch `mac-toolbox-async`, not yet merged.
-
 ## One rule
 
 A preemptive task must not call the Toolbox. A cooperative thread may, and that is how a C program goes wrong: it works with the Thread Manager on a Quadra and fails under Multiprocessing Services ([Threads: Thread Manager and Multiprocessing Services](../history/threads.md)). mac-toolbox-rs keeps one rule on every system, so a program tested on one behaves on the other:
@@ -134,15 +131,15 @@ A modal dialog has its own loop inside the Toolbox (`ModalDialog`, `Alert`). Wit
 
 Handles are never `Send`: a relocatable block belongs to the Memory Manager, and the Memory Manager belongs to the main thread. Yet the data in a handle is what a worker most often wants. There are two ways to give it.
 
-### Lend: a scoped borrow
+### Lock high: a scoped borrow
 
-`lend()` and `lend_mut()` lock the block and give a guard that dereferences to a slice ([Handles](../safety/handles.md)). The guard is not `Send` either, but the slice is, and `std::thread::scope` lets workers borrow it. The scope ends every worker before the code after it runs, so the guard outlives them all, and the block cannot move or be freed while a worker reads it:
+`lock_high()` and `lock_high_mut()` move the block high, lock it and give a guard that dereferences to a slice ([Handles](../safety/handles.md)). The guard is not `Send` either, but the slice is, and `std::thread::scope` lets workers borrow it. The scope ends every worker before the code after it runs, so the guard outlives them all, and the block cannot move or be freed while a worker reads it:
 
 ```rust
 let mut buffer = RawHandle::try_new_large(256 * 1024)?;      // temporary memory if there is any
 
 {
-    let mut lent = buffer.lend_mut();                        // HGetState, MoveHHi, HLock
+    let mut lent = buffer.lock_high_mut();                   // HGetState, MoveHHi, HLock
     thread::scope(|s| {
         for (k, part) in lent.chunks_mut(64 * 1024).enumerate() {
             s.spawn(move || {                                // each worker its own &mut quarter
@@ -154,21 +151,21 @@ let mut buffer = RawHandle::try_new_large(256 * 1024)?;      // temporary memory
     });                                                      // every worker has ended here
 }                                                            // HSetState: the old state is back
 
-buffer.resize(512 * 1024)?;                                  // fine: nothing is lent any more
+buffer.resize(512 * 1024)?;                                  // fine: nothing is locked any more
 ```
 
 The borrow checker refuses the mistakes:
 
 ```rust
-let lent = buffer.lend();
+let lent = buffer.lock_high();
 buffer.resize(512 * 1024)?;            // error[E0502]: cannot borrow `buffer` as mutable
                                         // because it is also borrowed as immutable
 
-let lent = buffer.lend();
-thread::spawn(move || lent[0]);        // error[E0277]: `Lent<'_, [u8]>` cannot be sent
+let lent = buffer.lock_high();
+thread::spawn(move || lent[0]);        // error[E0277]: `Locked<'_, [u8]>` cannot be sent
                                         // between threads safely
 
-let lent = buffer.lend();
+let lent = buffer.lock_high();
 let part = &lent[..];
 thread::spawn(move || part[0]);        // error[E0597]: `lent` does not live long enough
                                         // (a plain thread may outlive the guard; use scope)
@@ -200,11 +197,11 @@ While the block is pinned, the main thread can allocate, resize and compact othe
 
 **A `Pinned` dropped on a worker is not lost.** Freeing it there would be a Memory Manager call off the main thread. Instead the drop writes a link into the block's own first eight bytes and pushes it on a lock-free list — no allocation, no Toolbox call, no lock. The main thread disposes of the blocks on that list at its next wait in the event loop (`handle::reclaim_returned()`), and at exit. This also covers a worker that panics while it holds one, when the program is built for unwinding.
 
-The pattern: **lend for one job, pin only while a worker holds the data**, and keep both short. A locked block is a rock in the heap.
+The pattern: **lock high for one job, pin only while a worker holds the data**, and keep both short. A locked block is a rock in the heap.
 
 ### What was run
 
-`pin_lend` (256 KB lent to four scoped workers, then pinned to a worker while the main thread churns other handles) passed 6 of 6 checks on Mac OS 9.2.1 as PowerPC and as 68k and on a Quadra 800. Under preemption (Mac OS 9.2.1, std threads as MP tasks) a stress run dropped 1,320,000 pinned blocks from four workers while the main thread drained them, with the count exact and free memory unchanged; scoped workers read and wrote a lent block while the main thread moved other handles 12,000 to 890,000 times, and the lent block never moved. On PowerPC the list's push is a real `lwarx`/`stwcx.` compare-and-swap; on 68k the atomics are plain loads and stores, which is sound only because threads there are cooperative.
+`pin_lend` (256 KB locked high and lent to four scoped workers, then pinned to a worker while the main thread churns other handles) passed 6 of 6 checks on Mac OS 9.2.1 as PowerPC and as 68k and on a Quadra 800. Under preemption (Mac OS 9.2.1, std threads as MP tasks) a stress run dropped 1,320,000 pinned blocks from four workers while the main thread drained them, with the count exact and free memory unchanged; scoped workers read and wrote a lent block while the main thread moved other handles 12,000 to 890,000 times, and the lent block never moved. On PowerPC the list's push is a real `lwarx`/`stwcx.` compare-and-swap; on 68k the atomics are plain loads and stores, which is sound only because threads there are cooperative.
 
 ## From async code
 
@@ -212,5 +209,5 @@ An async task can give a computation to a thread and await it: `aio::spawn_block
 
 ## What is not done
 
-- On 68k, std code can meet an LLVM code generation bug: an internal function that returns a structure through memory pops four bytes it never pushed. `pin_lend` boxes its channel messages to keep `send`'s result pointer-sized. See [Status](../reference/status.md).
-- With the toolchain as installed today, `std::thread` is cooperative on every machine, Mac OS 9 PowerPC included; the preemptive runs above used a build of std and the C library from the Multiprocessing Services work.
+- On 68k the atomics are plain loads and stores, sound only because threads there are cooperative.
+- A cooperative thread that computes without ever waiting holds the whole program up (68k, and PowerPC before Mac OS 8.6).

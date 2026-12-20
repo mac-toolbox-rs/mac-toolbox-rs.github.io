@@ -5,7 +5,7 @@ The previous pages each ended with the C that went with them. Here are the worst
 | The mistake | In C | In mac-toolbox-rs |
 |---|---|---|
 | A pointer into a handle kept across a call that moves memory | Works until the heap is full | The contents are borrowed from a guard that keeps the block locked; the borrow checker ends the borrow first |
-| Unlocking a handle someone else locked | Silent | `lend()` saves and restores the handle's state |
+| Unlocking a handle someone else locked | Silent | `lock()` saves and restores the handle's state |
 | Using a handle after `DisposeHandle` | Reads someone else's block | The handle is moved into the drop; using it after is a compile error |
 | A C string where a Pascal string is wanted | The first character becomes the length | `&str` is not `&pstr`; `p!` makes one at compile time |
 | A Pascal string longer than 255 | Overwrites the next variable | `p!` refuses it; a `Pstr255` stops at 255 |
@@ -53,7 +53,7 @@ The previous pages each ended with the C that went with them. Here are the worst
 
     let mut doc = Handle::new(Doc { count: 0, text: HVec::new() });
     {
-        let mut d = doc.lend_mut();          // moved high and locked
+        let mut d = doc.lock_high_mut();     // moved high and locked
         d.count = 0;
         d.text = HVec::with_capacity(1024);  // may compact the heap: doc cannot move
         d.count += 1;

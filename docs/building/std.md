@@ -2,9 +2,6 @@
 
 A program for PowerPC or 68k can use Rust's standard library and the framework together: `println!`, `String`, `HashMap`, `std::fs`, `std::net`, `std::thread`, `std::time`. std is ported to classic Mac OS (`target_os = "macosclassic"`) as a Unix-like target over a C library. That C library is part of the clang-retro Mac SDK: picolibc for the portable half, and a Mac layer that maps files to the File Manager, sockets to Open Transport, threads to the Thread Manager or Multiprocessing Services, and the heap to the Memory Manager.
 
-!!! note "Where things are"
-    The std port is on the branch `std-macosclassic` of the compiler and of this repository. A plain `fn main` (without `#[mac_main(std)]`), the `mac-toolbox` facade and `main_thread` are on the branch `mac-toolbox-async`, not yet merged. This page describes the latter.
-
 ## A first program
 
 ```toml
