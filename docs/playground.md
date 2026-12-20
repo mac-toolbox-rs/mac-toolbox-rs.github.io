@@ -2,8 +2,10 @@
 
 Press **Run** to start an example on an emulated Macintosh, in this page: the program was built with this project's toolchain when the site was, and a Mac starts with it on a disk.
 
-!!! note "On your own computer, for now"
-    The emulator is our copy of Infinite Mac, which is not hosted anywhere yet: Run works when you serve these docs on your computer with it running (`playground/README.md` in the mac-toolbox-rs repository has how). With the compile server running as well, an **Edit** button appears: change the program, and Run compiles your version and starts it.
+The emulator is [Infinite Mac](https://infinitemac.org/) by Mihai Parparita, in a build of our own at [`emulator/`](../emulator/) on this site. Booting takes a few seconds, and the first boot downloads about 30 MB (68k) or 40 MB (PowerPC) of the system disk. Click in the Mac's screen to use the program.
+
+!!! note "Editing needs your own computer"
+    On this site the examples run as they were built. Served on your own computer with the compile server running (`playground/README.md` in the mac-toolbox-rs repository has how), an **Edit** button appears: change the program, and Run compiles your version and starts it.
 
 The 68k programs run on a Quadra 650, the PowerPC ones on a Power Macintosh 9500, both with System 7.5.3. Either kind runs on the Power Mac, a 68k program in the system's 68k emulator, so choose PowerPC to see the native one.
 

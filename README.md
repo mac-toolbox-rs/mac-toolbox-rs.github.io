@@ -27,5 +27,7 @@ kinds of files here come from the mac-toolbox-rs repository and are refreshed by
 - `docs/run/<example>-<cpu>.dsk`: an 800K HFS disk with the built program, for each
   example and processor.
 
-The emulator and the compile server (which turns on editing) run on your own computer
-for now; `playground/README.md` in mac-toolbox-rs has the setup.
+On this site Run uses our build of Infinite Mac at `/emulator/` (the repository
+[mac-toolbox-rs/emulator](https://github.com/mac-toolbox-rs/emulator), built by
+mac-toolbox-rs's `playground/build-emulator.py`). Editing needs the compile server, on
+your own computer; `playground/README.md` in mac-toolbox-rs has the setup.

@@ -10,7 +10,8 @@
 
    By default the example is shown as it is, highlighted when the site was built, and Run
    starts the disk built in advance for it: run/<example>-<cpu>.dsk beside this site
-   (mac-toolbox-rs's playground/build-examples.py). A static site such as GitHub Pages can serve that.
+   (mac-toolbox-rs's playground/build-examples.py), in our build of Infinite Mac at emulator/
+   on the published site (the repository mac-toolbox-rs/emulator).
 
    Editing needs the compile server (mac-toolbox-rs's playground/server.py). The Edit button appears only
    when one answers: on a page served from this computer the server at 127.0.0.1:8740 is
@@ -24,16 +25,21 @@
   const stored = (() => {
     try { return JSON.parse(localStorage.getItem("mtb-playground") || "{}"); } catch (e) { return {}; }
   })();
-  const settings = Object.assign(
-    // The emulator is not hosted anywhere yet: on another site, Run says so.
-    { compile: local ? "http://127.0.0.1:8740" : null, emulator: local ? "http://127.0.0.1:3127" : null },
-    window.MTB_PLAYGROUND || {},
-    stored
-  );
-
   /* The site's root, from this script's address (assets/playground.js). */
   const script = document.currentScript || document.querySelector('script[src*="playground.js"]');
   const siteRoot = new URL("..", script ? script.src : location.href);
+
+  const settings = Object.assign(
+    // On this computer, the compile server and our Infinite Mac's dev server; on the
+    // published site, our build of Infinite Mac in its emulator/ folder (the repository
+    // mac-toolbox-rs/emulator), which reads the example disks from this site.
+    {
+      compile: local ? "http://127.0.0.1:8740" : null,
+      emulator: local ? "http://127.0.0.1:3127" : new URL("emulator", siteRoot).href,
+    },
+    window.MTB_PLAYGROUND || {},
+    stored
+  );
 
   /* The Mac each processor runs on. The system disks are our Infinite Mac's copies with
      the Run Launcher in Startup Items (see playground/README.md). */
@@ -204,10 +210,6 @@
     }
 
     run.addEventListener("click", async () => {
-      if (!settings.emulator) {
-        status.textContent = "The emulator is not hosted for this site yet: serve the docs on your own computer to run the examples (playground/README.md in mac-toolbox-rs).";
-        return;
-      }
       run.disabled = true;
       try {
         if (editor) await runEdited();
