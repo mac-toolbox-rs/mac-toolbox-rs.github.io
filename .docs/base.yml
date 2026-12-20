@@ -7,6 +7,7 @@ copyright: Copyright &copy; mac-toolbox-rs contributors &middot; MIT OR Apache-2
 
 theme:
   name: material
+  custom_dir: .docs/overrides
   logo: assets/logo.svg
   favicon: assets/logo.svg
   font:

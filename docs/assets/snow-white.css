@@ -221,3 +221,14 @@
 .md-typeset .mtb-pg-bar .md-button:not(.md-button--primary) { color: var(--md-primary-bg-color); border-color: var(--md-primary-bg-color); background: var(--md-primary-fg-color); }
 .md-typeset .mtb-pg-bar .md-button[disabled] { opacity: 0.6; cursor: progress; }
 
+
+/* The work-in-progress banner (.docs/overrides/main.html): a strip of the
+   Mac's beige with a dark rule, like a window's title bar. */
+.md-banner {
+  background: var(--mtb-case-dark);
+  color: var(--mtb-ink);
+  border-bottom: 1px solid var(--mtb-ink);
+}
+.md-banner__inner { font-size: 0.7rem; margin: 0.5rem auto; }
+.md-banner strong { font-weight: 700; }
+[data-md-color-scheme="slate"] .md-banner { background: #4a463e; color: #f0ece2; border-bottom-color: #000; }
